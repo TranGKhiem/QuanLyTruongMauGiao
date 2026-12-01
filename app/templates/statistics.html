@@ -3,5 +3,167 @@
 {% block title %}Báo cáo - Thống kê{% endblock %}
 
 {% block content %}
+{% set month_parts = selected_month_year.split('-') %}
+{% set display_month = "Tháng " ~ month_parts[1] ~ "/" ~ month_parts[0] %}
 
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center g-3 mb-4">
+    <div>
+        <h4 class="fw-bold text-dark mb-1">Báo cáo - Thống kê tổng quan</h4>
+        <p class="text-muted small mb-0">Theo dõi sĩ số từng lớp, tỷ lệ giới tính và doanh thu học phí theo tháng</p>
+    </div>
+    <form action="/statistics" method="GET" class="d-flex align-items-center gap-2">
+        <label for="monthYear" class="text-muted small text-nowrap mb-0">Doanh thu tháng:</label>
+        <input type="month" class="form-control" id="monthYear" name="month_year"
+               value="{{ selected_month_year }}" onchange="this.form.submit()">
+    </form>
+</div>
+
+<!--3 thẻ kpi-->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm p-3 rounded-3">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small">Tổng số học sinh</div>
+                    <div class="fs-3 fw-bold mt-1">{{ gender_stats.total_students }}</div>
+                    <span class="text-muted small">{{ display_month }}</span>
+                </div>
+                <div class="fs-1 text-white-50"><i class="fas fa-university"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm p-3 rounded-3">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small">Tổng số lớp học</div>
+                    <div class="fs-3 fw-bold mt-1">{{ total_classrooms }}</div>
+                    <span class="text-muted small">Sĩ số tối đa {{ max_students }} trẻ/lớp</span>
+                </div>
+                <div class="fs-1 text-white-50"><i class="fas fa-university"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm p-3 rounded-3">
+            <div>
+                <div class="text-muted small fw-medium">Tổng thu ({{ display_month }})</div>
+                    <div class="fs-3 fw-bold text-danger mt-1" id="kpiTotalRevenue">{{ "{:,.0f}".format(total_revenue) }} đ</div>
+                    <span class="text-muted small">Bao gồm học phí và tiền ăn</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Thống kê chi tiết sĩ số -->
+<div class="card shadow-sm border-0 g-3 mb-4">
+    <div class="card-header bg-white pb-0 d-flex justify-content-between align-items-center">
+        <h5 class="mt-2 fw-bold">Thống kê sĩ số và doanh thu chi tiết theo lớp</h5>
+        <span class="badge bg-light text-secondary border">{{ display_month }}</span>
+    </div>
+    <div class="card-body">
+        <table class="table table-bordered table-hover mt-2">
+            <thead class="table-light">
+            <tr>
+                <th>STT</th>
+                <th>Tên lớp</th>
+                <th>Giáo viên phụ trách</th>
+                <th>Sĩ số (tối đa 25)</th>
+                <th>Nam</th>
+                <th>Nữ</th>
+                <th>Tổng thu (VND)</th>
+            </tr>
+            </thead>
+
+            <tbody>
+            {% for c in class_stats %}
+            <tr>
+                <td class="text-center">{{ loop.index }}</td>
+                <td class="fw-semibold">{{ c.classroom_name }}</td>
+                <td>{{ c.teacher_name }}</td>
+                <td class="text-center">
+                        <span class="badge {% if c.student_count >= max_students %}bg-danger{% else %}bg-primary{% endif %}">
+                            {{ c.student_count }} / {{ max_students }}
+                        </span>
+                </td>
+                <td class="text-center">{{ c.male_count }}</td>
+                <td class="text-center">{{ c.female_count }}</td>
+                <td class="text-end fw-bold text-danger">{{ "{:,.0f}".format(c.revenue) }} đ</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="7" class="text-center text-muted py-4">Chưa có dữ liệu lớp học nào.</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+            {% if class_stats %}
+            <tfoot class="table-light fw-bold">
+            <tr>
+                <td colspan="3" class="text-end">Tổng cộng:</td>
+                <td class="text-center">{{ gender_stats.total_students }}</td>
+                <td class="text-center text-primary">{{ gender_stats.total_male }}</td>
+                <td class="text-center text-danger">{{ gender_stats.total_female }}</td>
+                <td class="text-end text-danger">{{ "{:,.0f}".format(total_revenue) }} đ</td>
+            </tr>
+            </tfoot>
+            {% endif %}
+        </table>
+    </div>
+</div>
+<!-- Biểu đồ -->
+<div class="row justify-content-center mb-4">
+    <div class="col-12 col-md-8 col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold text-dark mb-0">
+                    <i class="text-primary me-2"></i>Tỷ lệ học sinh nam/nữ
+                </h6>
+                <span class="badge bg-light text-secondary border">{{ display_month }}</span>
+            </div>
+            <div class="card-body d-flex flex-column justify-content-between">
+                <div style="position: relative; height: 260px;">
+                    <canvas id="genderChart"></canvas>
+                </div>
+                <div class="row text-center mt-3 pt-3 border-top g-2">
+                    <div class="col-6 border-end">
+                        <div class="small text-muted">Học sinh Nam</div>
+                        <div class="fw-bold text-primary fs-6">
+                            {{ gender_stats.total_male }} trẻ ({{ gender_stats.male_percent }}%)
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="small text-muted">Học sinh Nữ</div>
+                        <div class="fw-bold text-danger fs-6">
+                            {{ gender_stats.total_female }} trẻ ({{ gender_stats.female_percent }}%)
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const genderStats = {{ gender_stats | tojson }};
+
+    new Chart(document.getElementById('genderChart'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Nam', 'Nữ'],
+            datasets: [{
+                data: [genderStats.total_male, genderStats.total_female],
+                backgroundColor: ['#0d6efd', '#dc3545'],
+                borderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'bottom' }
+            }
+        }
+    });
+</script>
 {% endblock %}

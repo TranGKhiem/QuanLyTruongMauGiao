@@ -4,7 +4,7 @@ from flask_sqlalchemy import record_queries
 import dao
 from app import app, login
 from flask_login import login_user, logout_user, current_user, login_required
-from models import User, UserRole, Health, Rules
+from models import User, UserRole, Health, Rules, MealRegis
 from datetime import datetime
 
 login.login_view = 'login_my_user'
@@ -128,7 +128,8 @@ def save_all_health():
 @app.route("/fee")
 @login_required
 def fee():
-    selected_month_year = request.args.get('month_year')
+    current_month_year = datetime.now().strftime("%Y-%m")
+    selected_month_year = request.args.get('month_year') or current_month_year
 
     if not selected_month_year:
         now = datetime.now()
@@ -144,15 +145,62 @@ def fee():
 
     return render_template("fee.html",
                            fee_list=fee_list,
+                           current_month_year=current_month_year,
                            selected_month_year=selected_month_year,
                            tuition_fee=tuition_fee,
                            meal_fee=meal_fee)
+
+@app.route("/toggle-meal", methods=['POST'])
+@login_required
+def toggle_meal():
+    student_id = request.form.get('student_id')
+    month_year = request.form.get('month_year')
+    current_month_year = datetime.now().strftime("%Y-%m")
+
+    # Chặn sửa đổi nếu là tháng cũ
+    if month_year < current_month_year:
+        return redirect(f"/fee?month_year={month_year}")
+
+    is_registered = True if request.form.get('is_registered') else False
+    dao.update_meal_registration(student_id, month_year, is_registered)
+
+    return redirect(f"/fee?month_year={month_year}")
+
+@app.route("/toggle-payment", methods=['POST'])
+@login_required
+def toggle_payment():
+    student_id = int(request.form.get('student_id'))
+    month_year = request.form.get('month_year')
+    total_amount = float(request.form.get('total_amount', 0))
+    is_paid = True if request.form.get('is_paid') else False
+
+    dao.update_fee_payment(student_id, month_year, is_paid, total_amount)
+    return redirect(f"/fee?month_year={month_year}")
 
 #============= Báo cáo - Thống kê ==================
 @app.route("/statistics")
 @login_required
 def statistics():
-    return render_template("statistics.html")
+    if current_user.role != UserRole.ADMIN:
+        return redirect("/")
+    current_month_year = datetime.now().strftime("%Y-%m")
+    selected_month_year = request.args.get('month_year') or current_month_year
+    year, month = selected_month_year.split("-")
+
+    gender_stats = dao.get_gender_stats(int(month), int(year))
+    class_stats = dao.get_classroom_stats(int(month), int(year), current_user)
+    max_students = dao.get_max_students()
+
+    total_classrooms = len(class_stats)
+    total_revenue = sum(c['revenue'] for c in class_stats)
+
+    return render_template("statistics.html",
+                           gender_stats=gender_stats,
+                           class_stats=class_stats,
+                           total_classrooms=total_classrooms,
+                           total_revenue=total_revenue,
+                           max_students=max_students,
+                           selected_month_year=selected_month_year)
 
 #============= Cài đặt quy định ==================
 @app.route("/setting")

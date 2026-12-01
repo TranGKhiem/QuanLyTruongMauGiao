@@ -30,17 +30,13 @@
         <div class="card border-0 shadow-sm p-3 rounded-3">
             <div class="d-flex justify-content-between align-items-center">
                 <div>
-                    {% if current_user.is_authenticated and current_user.role.name == 'USER' %}
-                    <div class="small">Tổng thu lớp hiện tại</div>
+                    <div class="small">
+                        {{ 'Tổng thu lớp hiện tại' if current_user.is_authenticated and current_user.role.name == 'USER'
+                        else 'Tổng thu toàn trường' }}
+                    </div>
                     <div class="fs-4 fw-bold mt-1 text-danger" id="grandTotalDisplay">
                         {{ "{:,.0f}".format(fee_list | sum(attribute='total_fee')) }} đ
                     </div>
-                    {% else %}
-                    <div class="small">Tổng thu toàn trường</div>
-                    <div class="fs-4 fw-bold mt-1 text-danger" id="grandTotalDisplay">
-                        {{ "{:,.0f}".format(fee_list | sum(attribute='total_fee')) }} đ
-                    </div>
-                    {% endif %}
                 </div>
                 <div class="fs-1 text-white-50"><i class="fas fa-calculator"></i></div>
             </div>
@@ -53,24 +49,25 @@
         <h5 class="mt-2 fw-bold">Quản lý thu học phí hằng tháng</h5>
         <form action="/fee" method="GET" class="d-flex gap-2 align-items-center" id="feeForm">
             <input type="month" class="form-control form-control-sm" name="month_year"
-                   value="{{ selected_month_year }}" onchange="document.getElementById('feeForm').submit();">
+                   value="{{ selected_month_year }}" onchange="this.form.submit()">
             <span class="fs-6 text-nowrap">
-                Lớp: <strong
-                    class="Bold">{{ current_user.classroom.name if current_user.classroom else 'Tất cả' }}</strong>
+                Lớp: <strong>{{ current_user.classroom.name if current_user.classroom else 'Tất cả' }}</strong>
             </span>
         </form>
 
     </div>
     <div class="card-body">
-        <table class="table table-bordered table-hover mt-2">
+        <table class="table table-bordered table-hover mt-2 text-center">
             <thead class="table-light">
             <tr>
                 <th>STT</th>
                 <th>Họ tên trẻ</th>
                 <th>Học phí</th>
                 <th>Số ngày đi học</th>
+                <th>Đăng ký bán trú</th>
                 <th>Tiền bán trú</th>
                 <th>Tổng tiền thanh toán</th>
+                <th>Đã thanh toán</th>
                 <th>Xuất hóa đơn</th>
             </tr>
             </thead>
@@ -83,9 +80,41 @@
                 <!-- Dùng format để format số tiền có dấu phẩy: 1,500,000 -->
                 <td>{{ "{:,.0f}".format(fee.tuition_fee) }} đ</td>
                 <td>{{ fee.days_attended }}</td>
+                <td>
+                    <form action="/toggle-meal" method="POST">
+                        <input type="hidden" name="student_id" value="{{ fee.student_id }}">
+                        <input type="hidden" name="month_year" value="{{ selected_month_year }}">
+                        <input type="checkbox" class="form-check-input" name="is_registered"
+                               style="transform: scale(1.5); cursor: pointer;"
+                               {% if fee.is_registered %}checked{% endif %}
+                               {% if selected_month_year < current_month_year or current_user.role.name == 'ADMIN' or
+                        fee.is_paid %}disabled{% endif %}
+                        onchange="this.form.submit()">
+                    </form>
+                </td>
                 <td>{{ "{:,.0f}".format(fee.total_meal_fee) }} đ</td>
                 <td class="text-danger fw-bold">{{ "{:,.0f}".format(fee.total_fee) }} đ</td>
                 <td>
+                    <form action="/toggle-payment" method="POST">
+                        <input type="hidden" name="student_id" value="{{ fee.student_id }}">
+                        <input type="hidden" name="month_year" value="{{ selected_month_year }}">
+                        <input type="hidden" name="total_amount" value="{{ fee.total_fee }}">
+
+                        <input type="checkbox" class="form-check-input" name="is_paid"
+                               style="transform: scale(1.5); cursor: pointer;"
+                               {% if fee.is_paid %}checked{% endif %}
+                               {% if current_user.role.name== 'ADMIN'%}disabled{% endif %}
+                        onchange="this.form.submit()">
+
+                        {% if fee.is_paid and fee.paid_date %}
+                        <div class="small text-success fw-medium mt-1">
+                            {{ fee.paid_date.strftime('%d/%m/%Y') }}
+                        </div>
+                        {% endif %}
+                    </form>
+                </td>
+                <td>
+                    {% if fee.is_paid %}
                     <button class="btn btn-primary btn-sm"
                             data-bs-toggle="modal"
                             data-bs-target="#printModal"
@@ -98,18 +127,21 @@
                             onclick="loadPrintData(this)">
                         <i class="fas fa-print"></i> In HĐ
                     </button>
+                    {% endif %}
                 </td>
             </tr>
 
             {% else %}
             <tr>
-                <td colspan="7" class="text-center text-muted">Không có dữ liệu trong tháng này.</td>
+                <td colspan="8" class="text-center text-muted">Không có dữ liệu trong tháng này.</td>
             </tr>
             {% endfor %}
             </tbody>
         </table>
     </div>
 </div>
+
+<!--Form xuất hóa đơn-->
 <div class="modal fade" id="printModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
@@ -123,11 +155,7 @@
                 <div class="text-center mb-4">
                     <h4 class="fw-bold">TRƯỜNG MẦM NON</h4>
                     <h3 class="fw-bold mt-3">PHIẾU THU HỌC PHÍ</h3>
-                    <p class="mb-0">
-                        Tháng:
-                        {% set m = selected_month_year.split('-') %}
-                        {{ m[1] }}
-                    </p>
+                    <p class="mb-0">Tháng: {{ selected_month_year.split('-')[1] }}</p>
                 </div>
 
                 <div class="mb-3 row">
@@ -187,14 +215,18 @@
 
 <script>
     function loadPrintData(btn) {
-        // Lấy dữ liệu từ nút bấm
-        document.getElementById('modalTitleName').innerText = btn.getAttribute('data-name');
-        document.getElementById('printName').innerText = btn.getAttribute('data-name');
-        document.getElementById('printClassroom').innerText = btn.getAttribute('data-classroom');
-        document.getElementById('printTuition').innerText = btn.getAttribute('data-tuition');
-        document.getElementById('printDays').innerText = btn.getAttribute('data-days');
-        document.getElementById('printMeal').innerText = btn.getAttribute('data-meal');
-        document.getElementById('printTotal').innerText = btn.getAttribute('data-total');
+        const map = {
+            modalTitleName: 'name',
+            printName: 'name',
+            printClassroom: 'classroom',
+            printTuition: 'tuition',
+            printDays: 'days',
+            printMeal: 'meal',
+            printTotal: 'total'
+        };
+        for (const [id, key] of Object.entries(map)) {
+            document.getElementById(id).innerText = btn.dataset[key];
+        }
     }
 </script>
 {% endblock %}

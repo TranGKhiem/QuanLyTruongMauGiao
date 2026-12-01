@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, Float, Enum
+from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Float, Enum
 from sqlalchemy.orm import relationship
 from app import app, db
 from enum import Enum as RoleEnum
@@ -73,6 +73,21 @@ class Health(db.Model):
     temperature = Column(Float, nullable=False)
     note=Column(String(50), default='Bình Thường')
 
+#Data học phí
+class FeePayment(db.Model):
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('student.id'), nullable=False)
+    month_year = db.Column(db.String(7), nullable=False)
+    total_amount = db.Column(db.Float, nullable=False)
+    is_paid = db.Column(db.Boolean, default=False)
+    paid_date = db.Column(db.Date, nullable=True)
+
+class MealRegis(db.Model):
+    __tablename__ = 'meal_regis'
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    student_id = Column(Integer, ForeignKey('student.id'), nullable=False)
+    month_year = Column(String(7), nullable=False)  # YYYY-MM
+    is_registered = Column(Boolean, default=True)
 
 if __name__ == "__main__":
     with app.app_context():

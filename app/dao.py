@@ -1,5 +1,7 @@
 import hashlib
-from models import Student, Health, User, UserRole, Classroom, Rules
+import calendar
+from datetime import date
+from models import Student, Health, User, UserRole, Classroom, Rules, FeePayment, MealRegis
 from app import app, db
 
 
@@ -8,12 +10,15 @@ def get_all_students(current_user):
         return Student.query.all()
     return Student.query.filter(Student.user_id == current_user.id).all()
 
+
 def get_max_students():
     reg = Rules.query.first()
     return reg.max_students if reg else 25
 
+
 def count_students_by_user(user_id):
     return Student.query.filter(Student.user_id == user_id).count()
+
 
 def add_student(name, dob, gender, parent_name, phone, user_id, classroom_id=None):
     new_student = Student(
@@ -86,6 +91,7 @@ def add_health_record(student_id, record_date, weight, temperatures):
                 db.session.add(record)
     db.session.commit()
 
+
 def get_fee_list(month, year, current_user):
     r = Rules.query.first()
     tuition_fee = r.tuition_fee if r else 1500000
@@ -105,19 +111,155 @@ def get_fee_list(month, year, current_user):
             Health.record_date.startswith(month_str)
         ).count()
 
-        total_meal_fee = days_attended * meal_fee
-        total_fee = tuition_fee + total_meal_fee
+        meal_regis = MealRegis.query.filter_by(
+            student_id=s.id,
+            month_year=month_str
+        ).first()
+        is_registered = meal_regis.is_registered if meal_regis else False
+
+        total_meal_fee = (days_attended * meal_fee) if is_registered else 0
+        calculated_total = tuition_fee + total_meal_fee
+
+        payment = FeePayment.query.filter_by(
+            student_id=s.id,
+            month_year=month_str
+        ).first()
+        is_paid = payment.is_paid if payment else False
+        paid_date = payment.paid_date if (payment and payment.is_paid) else None
+
+        total_fee = payment.total_amount if is_paid else calculated_total
 
         fee_list.append({
             'student_id': s.id,
             'name': s.name,
             'classroom': s.classroom.name,
             'days_attended': days_attended,
+            'is_registered': is_registered,
             'tuition_fee': tuition_fee,
             'total_meal_fee': total_meal_fee,
-            'total_fee': total_fee
+            'total_fee': total_fee,
+            'is_paid': is_paid,
+            'paid_date': paid_date
         })
     return fee_list
+
+def update_fee_payment(student_id, month_year, is_paid, total_amount):
+    payment = FeePayment.query.filter_by(
+        student_id=student_id,
+        month_year=month_year
+    ).first()
+
+    paid_date_val = None
+    if is_paid:
+        today = date.today()
+        year, month = map(int, month_year.split("-"))
+        last_day = calendar.monthrange(year, month)[1]
+        end_of_month = date(year, month, last_day)
+
+        paid_date_val = end_of_month if today > end_of_month else today
+
+    if payment:
+        payment.is_paid = is_paid
+        payment.total_amount = total_amount
+        payment.paid_date = paid_date_val
+    else:
+        payment = FeePayment(
+            student_id=student_id,
+            month_year=month_year,
+            is_paid=is_paid,
+            total_amount=total_amount,
+            paid_date=date.today() if is_paid else None
+        )
+        db.session.add(payment)
+
+    db.session.commit()
+
+def update_meal_registration(student_id, month_year, is_registered):
+    reg = MealRegis.query.filter_by(
+        student_id=student_id,
+        month_year=month_year
+    ).first()
+
+    if reg:
+        reg.is_registered = is_registered
+    else:
+        reg = MealRegis(
+            student_id=student_id,
+            month_year=month_year,
+            is_registered=is_registered
+        )
+        db.session.add(reg)
+
+    db.session.commit()
+
+
+def get_gender_stats(month, year):
+    month_str = f"{year}-{str(month).zfill(2)}"
+    records = db.session.query(FeePayment, Student).join(
+        Student, FeePayment.student_id == Student.id
+    ).filter(
+        FeePayment.month_year == month_str,
+        FeePayment.is_paid == True
+    ).all()
+
+    total = len(records)
+    male = 0
+    female = 0
+    for payment, s in records:
+        if s.gender == 'Nam':
+            male += 1
+        elif s.gender == 'Nữ':
+            female += 1
+
+    return {
+        'total_students': total,
+        'total_male': male,
+        'total_female': female,
+        'male_percent': round((male / total) * 100, 1) if total > 0 else 0,
+        'female_percent': round((female / total) * 100, 1) if total > 0 else 0
+    }
+
+def get_classroom_stats(month, year, current_user=None):
+    month_str = f"{year}-{str(month).zfill(2)}"
+    records = db.session.query(FeePayment, Student).join(
+        Student, FeePayment.student_id == Student.id
+    ).filter(
+        FeePayment.month_year == month_str,
+        FeePayment.is_paid == True
+    ).all()
+
+    stats_by_class = {}
+    for payment, s in records:
+        cid = s.classroom_id
+        if cid not in stats_by_class:
+            stats_by_class[cid] = {'male': 0, 'female': 0, 'revenue': 0}
+
+        if s.gender == 'Nam':
+            stats_by_class[cid]['male'] += 1
+        elif s.gender == 'Nữ':
+            stats_by_class[cid]['female'] += 1
+
+        stats_by_class[cid]['revenue'] += payment.total_amount
+
+    class_stats = []
+    for c in Classroom.query.all():
+        data = stats_by_class.get(c.id, {'male': 0, 'female': 0, 'revenue': 0})
+        male_count = data['male']
+        female_count = data['female']
+        teacher_name = c.teachers[0].name if c.teachers else "Chưa phân công"
+
+        class_stats.append({
+            'classroom_id': c.id,
+            'classroom_name': c.name,
+            'teacher_name': teacher_name,
+            'student_count': male_count + female_count,
+            'male_count': male_count,
+            'female_count': female_count,
+            'revenue': data['revenue']
+        })
+
+    return class_stats
+
 
 if __name__ == "__main__":
     with app.app_context():
