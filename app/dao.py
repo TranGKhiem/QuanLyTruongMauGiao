@@ -3,22 +3,119 @@ import calendar
 from datetime import date
 from models import Student, Health, User, UserRole, Classroom, Rules, FeePayment, MealRegis
 from app import app, db
+from sqlalchemy import func
 
+# Tài khoản
+def add_classroom(name):
+    c = Classroom(name=name)
+    db.session.add(c)
+    db.session.commit()
+    return c
 
+def add_user(name, username, password, role=UserRole.USER, classroom_id=None):
+    password = hashlib.md5(password.encode('utf-8')).hexdigest()
+    u = User(name=name, username=username, password=password, role=role, classroom_id=classroom_id)
+    db.session.add(u)
+    db.session.commit()
+
+def auth_user(username, password):
+    password = hashlib.md5(password.encode('utf-8')).hexdigest()
+    return User.query.filter(User.username.__eq__(username), User.password.__eq__(password)).first()
+
+def get_user_by_id(id):
+    return User.query.get(id)
+
+# Xử lý tạo tài khoản và lớp
+def get_user_by_username(username):
+    return User.query.filter(User.username == username).first()
+
+def get_all_users():
+    return User.query.order_by(User.role.desc(), User.id.asc()).all()
+
+def get_available_classrooms():
+    # Chỉ lấy các lớp chưa có giáo viên phụ trách
+    return Classroom.query.filter(~Classroom.teachers.any()).all()
+
+def get_all_classrooms():
+    return Classroom.query.order_by(Classroom.id.asc()).all()
+
+def get_classroom_by_name(name):
+    return Classroom.query.filter(func.lower(Classroom.name) == name.strip().lower()).first()
+
+def delete_classroom(classroom_id):
+    classroom = Classroom.query.get(classroom_id)
+    if not classroom:
+        return False, "Lớp học không tồn tại!"
+    if classroom.teachers or classroom.students:
+        return False, f"Không thể xóa lớp '{classroom.name}' vì đã có giáo viên hoặc học sinh!"
+
+    db.session.delete(classroom)
+    db.session.commit()
+    return True, f"Đã xóa lớp '{classroom.name}' thành công!"
+
+# Xử lý cài đặt
+def get_next_month_str():
+    today = date.today()
+    if today.month == 12:
+        return f"{today.year + 1}-01"
+    return f"{today.year}-{str(today.month + 1).zfill(2)}"
+
+def get_rules(month_year=None):
+    rules = Rules.query.first()
+    if not rules:
+        default_rule = Rules(
+            max_students=25,
+            tuition_fee=1500000,
+            fever_threshold=37.5,
+            meal_fee=25000,
+            effective_month='2000-01'
+        )
+        db.session.add(default_rule)
+        db.session.commit()
+
+    if month_year:
+        rule = Rules.query.filter(Rules.effective_month <= month_year) \
+            .order_by(Rules.effective_month.desc(), Rules.id.desc()).first()
+        if rule:
+            return rule
+        return Rules.query.order_by(Rules.effective_month.asc(), Rules.id.asc()).first()
+
+    return Rules.query.order_by(Rules.effective_month.desc(), Rules.id.desc()).first()
+
+def update_rules(tuition_fee, meal_fee, max_students, fever_threshold):
+    get_rules()
+    next_month = get_next_month_str()
+
+    rule = Rules.query.filter_by(effective_month=next_month).first()
+    if rule:
+        rule.max_students = max_students
+        rule.tuition_fee = tuition_fee
+        rule.fever_threshold = fever_threshold
+        rule.meal_fee = meal_fee
+    else:
+        rule = Rules(
+            max_students=max_students,
+            tuition_fee=tuition_fee,
+            fever_threshold=fever_threshold,
+            meal_fee=meal_fee,
+            effective_month = next_month
+        )
+        db.session.add(rule)
+
+    db.session.commit()
+    return rule
+
+# Ds học sinh
 def get_all_students(current_user):
     if current_user.role == UserRole.ADMIN:
         return Student.query.all()
     return Student.query.filter(Student.user_id == current_user.id).all()
 
-
 def get_max_students():
-    reg = Rules.query.first()
-    return reg.max_students if reg else 25
-
+    return get_rules().max_students
 
 def count_students_by_user(user_id):
     return Student.query.filter(Student.user_id == user_id).count()
-
 
 def add_student(name, dob, gender, parent_name, phone, user_id, classroom_id=None):
     new_student = Student(
@@ -34,42 +131,19 @@ def add_student(name, dob, gender, parent_name, phone, user_id, classroom_id=Non
     db.session.add(new_student)
     db.session.commit()
 
-
 def delete_student(student_id):
     student = Student.query.get(student_id)
     db.session.delete(student)
     db.session.commit()
 
-
-def add_classroom(name):
-    c = Classroom(name=name)
-    db.session.add(c)
-    db.session.commit()
-    return c
-
-
-def add_user(name, username, password, role=UserRole.USER, classroom_id=None):
-    password = hashlib.md5(password.encode('utf-8')).hexdigest()
-    u = User(name=name, username=username, password=password, role=role, classroom_id=classroom_id)
-    db.session.add(u)
-    db.session.commit()
-
-
-def auth_user(username, password):
-    password = hashlib.md5(password.encode('utf-8')).hexdigest()
-    return User.query.filter(User.username.__eq__(username), User.password.__eq__(password)).first()
-
-
-def get_user_by_id(id):
-    return User.query.get(id)
-
-
+# Xử lý sức khỏe
 def add_health_record(student_id, record_date, weight, temperatures):
+    fever_threshold = get_rules().fever_threshold
     for s_id, w, t in zip(student_id, weight, temperatures):
         if w.strip() and t.strip():
             weight_val = float(w)
             temperature_val = float(t)
-            note_val = "Cảnh báo sốt" if temperature_val > 37.5 else "Bình thường"
+            note_val = "Cảnh báo sốt" if temperature_val > fever_threshold else "Bình thường"
 
             existing_record = Health.query.filter(
                 Health.student_id == int(s_id),
@@ -91,18 +165,18 @@ def add_health_record(student_id, record_date, weight, temperatures):
                 db.session.add(record)
     db.session.commit()
 
-
+# Xử lý học phí
 def get_fee_list(month, year, current_user):
-    r = Rules.query.first()
-    tuition_fee = r.tuition_fee if r else 1500000
-    meal_fee = r.meal_fee if r else 25000
+    month_str = f"{year}-{str(month).zfill(2)}"
+    r = get_rules(month_str)
+    tuition_fee = r.tuition_fee
+    meal_fee = r.meal_fee
 
     if current_user.role == UserRole.ADMIN:
         students = Student.query.all()
     else:
         students = Student.query.filter(Student.user_id == current_user.id).all()
 
-    month_str = f"{year}-{str(month).zfill(2)}"
     fee_list = []
 
     for s in students:
@@ -168,7 +242,7 @@ def update_fee_payment(student_id, month_year, is_paid, total_amount):
             month_year=month_year,
             is_paid=is_paid,
             total_amount=total_amount,
-            paid_date=date.today() if is_paid else None
+            paid_date=paid_date_val if is_paid else None
         )
         db.session.add(payment)
 
@@ -191,7 +265,6 @@ def update_meal_registration(student_id, month_year, is_registered):
         db.session.add(reg)
 
     db.session.commit()
-
 
 def get_gender_stats(month, year):
     month_str = f"{year}-{str(month).zfill(2)}"
@@ -259,7 +332,6 @@ def get_classroom_stats(month, year, current_user=None):
         })
 
     return class_stats
-
 
 if __name__ == "__main__":
     with app.app_context():

@@ -11,7 +11,9 @@ class Rules(db.Model):
     id = Column(Integer, primary_key=True, autoincrement=True)
     max_students = Column(Integer, nullable=False, default=25)
     tuition_fee = Column(Integer, nullable=False, default=1500000)
+    fever_threshold = Column(Float, nullable=False, default=37.5)
     meal_fee = Column(Integer, nullable=False, default=25000)
+    effective_month = Column(String(7), nullable=False, default='2000-01')
 
 # Data login
 class UserRole(RoleEnum):

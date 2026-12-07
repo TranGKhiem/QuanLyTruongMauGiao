@@ -28,7 +28,6 @@
                     <div class="fs-3 fw-bold mt-1">{{ gender_stats.total_students }}</div>
                     <span class="text-muted small">{{ display_month }}</span>
                 </div>
-                <div class="fs-1 text-white-50"><i class="fas fa-university"></i></div>
             </div>
         </div>
     </div>
@@ -40,7 +39,6 @@
                     <div class="fs-3 fw-bold mt-1">{{ total_classrooms }}</div>
                     <span class="text-muted small">Sĩ số tối đa {{ max_students }} trẻ/lớp</span>
                 </div>
-                <div class="fs-1 text-white-50"><i class="fas fa-university"></i></div>
             </div>
         </div>
     </div>
@@ -68,7 +66,7 @@
                 <th>STT</th>
                 <th>Tên lớp</th>
                 <th>Giáo viên phụ trách</th>
-                <th>Sĩ số (tối đa 25)</th>
+                <th>Sĩ số (tối đa {{ max_students }})</th>
                 <th>Nam</th>
                 <th>Nữ</th>
                 <th>Tổng thu (VND)</th>

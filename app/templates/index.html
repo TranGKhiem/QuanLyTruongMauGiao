@@ -18,15 +18,15 @@
             <span class="badge bg-light text-dark border fs-6">
                 Sĩ số: {{ current_count }}/{{ max_students }}
             </span>
-                {% if current_count >= max_students %}
-                <button class="btn btn-secondary btn-sm" disabled>
-                    <i class="fas fa-lock"></i> Danh sách đầy
-                </button>
-                {% else %}
-                <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addStudentModal">
-                    <i class="fas fa-plus"></i> Thêm học sinh
-                </button>
-                {% endif %}
+            {% if current_count >= max_students %}
+            <button class="btn btn-secondary btn-sm" disabled>
+                <i class="fas fa-lock"></i> Danh sách đầy
+            </button>
+            {% else %}
+            <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addStudentModal">
+                <i class="fas fa-plus"></i> Thêm học sinh
+            </button>
+            {% endif %}
             {% endif %}
         </div>
     </div>
@@ -41,6 +41,9 @@
                 <th>Giới tính</th>
                 <th>Phụ huynh</th>
                 <th>Số điện thoại</th>
+                {% if current_user.role.name == 'USER' %}
+                <th>Thao tác</th>
+                {% endif %}
             </tr>
             </thead>
             <tbody>
@@ -57,12 +60,14 @@
                 <td>{{ p.gender }}</td>
                 <td>{{ p.parent_name }}</td>
                 <td>{{ p.phone }}</td>
+                {% if current_user.role.name == 'USER' %}
                 <td>
                     <a href="/delete-student/{{ p.id }}" class="btn btn-danger btn-sm"
                        onclick="return confirm('Bạn có chắc chắn muốn xóa học sinh {{ p.name }} không?');">
                         <i class="fas fa-trash"></i> Xóa
                     </a>
                 </td>
+                {% endif %}
             </tr>
             {% endfor %}
             </tbody>

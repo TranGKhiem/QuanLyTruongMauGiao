@@ -65,11 +65,12 @@
             <li class="nav-item"><a href="/fee" class="nav-link {%if request.path=='/fee'%}active{%endif%}"><i
                     class="fas fa-file-invoice-dollar me-2"></i>Thu học phí</a></li>
             {% if current_user.is_authenticated and current_user.role.name == 'ADMIN' %}
-            <li class="nav-item"><a href="/statistics"
-                                    class="nav-link {%if request.path=='/statistics'%}active{%endif%}"><i
+            <li class="nav-item"><a href="/statistics" class="nav-link {%if request.path=='/statistics'%}active{%endif%}"><i
                     class="fas fa-chart-pie me-2"></i>Báo cáo - Thống kê</a></li>
             <li class="nav-item"><a href="/setting" class="nav-link {%if request.path=='/setting'%}active{%endif%}"><i
                     class="fas fa-cogs me-2"></i>Cài đặt quy định</a></li>
+            <li class="nav-item"><a href="/register" class="nav-link {%if request.path=='/register'%}active{%endif%}"><i
+                    class="fas fa-user me-2"></i>Đăng ký</a></li>
             {% endif %}
         </ul>
     </nav>

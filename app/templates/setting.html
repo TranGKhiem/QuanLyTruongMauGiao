@@ -14,4 +14,220 @@
         </span>
     </div>
 </div>
+
+<!--Thay đổi quy định-->
+<div class="row g-3 mb-5 align-items-md-center justify-content-center">
+    <div class="col-11">
+        <div class="card border-0 shadow-sm p-3 rounded-3">
+            <div class="header">
+                <h5 class="fw-bold">Thay đổi quy định</h5>
+            </div>
+            <!-- nhóm 1 -->
+            <div class="card-body p-4">
+                <form action="/setting" method="POST" id="rulesForm" novalidate>
+                    <h6>Nhóm 1:</h6>
+                    <div class="row g-3 mb-4">
+                        <!-- Học phí  -->
+                        <div class="col-md-6">
+                            <label for="basicTuition" class="form-label fw-semibold text-dark">
+                                Học phí cơ bản / tháng <span class="text-danger">*</span>
+                            </label>
+                            <div class="input-group has-validation">
+                                <input type="number" class="form-control" id="basicTuition" name="basic_tuition"
+                                       value="{{ rules.tuition_fee }}" min="0" step="50000" required>
+                                <span class="input-group-text bg-light fw-medium text-secondary">VNĐ</span>
+                                <div class="invalid-feedback" id="basicTuitionError">
+                                    Vui lòng nhập học phí hợp lệ (không được âm).
+                                </div>
+                            </div>
+                            <div class="form-text mt-1">
+                                Hiển thị: <strong class="text-primary" id="basicTuitionFormatted"></strong>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <!-- bán trú -->
+                            <label for="mealFee" class="form-label fw-semibold text-dark">
+                                Tiền ăn bán trú / ngày <span class="text-danger">*</span>
+                            </label>
+                            <div class="input-group has-validation">
+                                <input type="number" class="form-control" id="mealFee" name="meal_fee"
+                                       value="{{ rules.meal_fee }}" min="0" step="1000" required>
+                                <span class="input-group-text bg-light fw-medium text-secondary">VNĐ</span>
+                                <div class="invalid-feedback" id="mealFeeError">
+                                    Vui lòng nhập tiền ăn hợp lệ (không được âm).
+                                </div>
+                            </div>
+                            <div class="form-text mt-1">
+                                Hiển thị: <strong class="text-success" id="mealFeeFormatted"></strong>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- nhóm 2 -->
+                    <h6>Nhóm 2:</h6>
+                    <div class="row g-3 mb-4">
+                        <!-- sĩ số -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold text-dark">
+                                Sĩ số tối đa mỗi lớp <span class="text-danger">*</span>
+                            </label>
+                            <div class="input-group has-validation">
+                                <input type="number" class="form-control" id="maxStudents" name="max_students"
+                                       value="{{ rules.max_students }}" min="5" max="50" step="1" required>
+                                <span class="input-group-text bg-light fw-medium text-secondary">trẻ</span>
+                                <div class="invalid-feedback" id="maxStudentsError">
+                                    Sĩ số tối đa phải nằm trong khoảng từ 5 đến 50 trẻ.
+                                </div>
+                            </div>
+                            <div class="form-text">Giới hạn cho phép từ 5 đến 50 trẻ/lớp.</div>
+                        </div>
+                        <!-- nhiệt độ sốt -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold text-dark">
+                                Ngưỡng nhiệt độ cảnh báo sốt <span class="text-danger">*</span>
+                            </label>
+                            <div class="input-group has-validation">
+                                <input type="number" class="form-control" id="feverThreshold" name="fever_threshold"
+                                       value="{{ rules.fever_threshold }}" min="36.5" max="40.0" step="0.1" required>
+                                <span class="input-group-text bg-light fw-medium text-secondary">°C</span>
+                                <div class="invalid-feedback" id="feverThresholdError">
+                                    Ngưỡng cảnh báo sốt phải từ 36.5°C đến 40.0°C.
+                                </div>
+                            </div>
+                            <div class="form-text">Cảnh báo đỏ khi nhiệt độ đo vượt ngưỡng này.</div>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+                        <small class="text-muted">
+                            <i class="fas fa-info-circle text-primary me-1"></i>
+                            Học phí và tiền ăn mới áp dụng từ <strong>tháng {{ next_month_label }}</strong>; sĩ số và
+                            ngưỡng sốt áp dụng ngay.
+                        </small>
+                        <button type="submit" class="btn btn-primary fw-medium" id="btnSaveRules">
+                            <i class="fas fa-save me-1"></i> Lưu thay đổi
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!--Xem trước tác động-->
+<div class="row g-3 mb-4 align-items-md-center justify-content-center">
+    <div class="col-11">
+        <div class="card border-0 shadow-sm p-3 rounded-3">
+            <div class="header">
+                <h5 class="fw-bold">Xem trước tác động</h5>
+            </div>
+            <div class="card-body p-4 ">
+                <!-- Tổng học phí dự kiến -->
+                <div class="card p-4 mb-4 bg-primary bg-opacity-10">
+                    <div class="small text-secondary fw-medium mb-1">
+                        Tổng phí dự kiến / 1 trẻ (học đủ 22 ngày ăn bán trú)
+                    </div>
+                    <div class="fs-3 fw-bold text-primary mb-2" id="previewTotalFee">2.050.000 đ</div>
+                    <div class="d-flex justify-content-between small text-muted border-top border-primary border-opacity-10 pt-2">
+                        <span>Học phí cơ bản:</span>
+                        <strong class="text-dark" id="previewBaseFee">1.500.000 đ</strong>
+                    </div>
+                    <div class="d-flex justify-content-between small text-muted mt-1">
+                        <span>Tiền ăn (22 ngày × <span id="previewMealUnit">25.000 đ</span>):</span>
+                        <strong class="text-success" id="previewMealTotal">550.000 đ</strong>
+                    </div>
+                </div>
+
+                <!-- sĩ số / sốt -->
+                <div class="row g-4">
+                    <div class="col-6">
+                        <div class="card p-4 h-100 bg-secondary bg-opacity-10">
+                            <div class="small text-muted mb-1">
+                                <i class="fas fa-users text-primary me-1"></i>Định mức lớp
+                            </div>
+                            <div class="fw-bold text-dark fs-6" id="previewMaxStudents">Tối đa 25 trẻ/lớp</div>
+                            <div class="small text-muted mt-1">Chặn thêm khi đầy lớp</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="card p-4 h-100 bg-secondary bg-opacity-10">
+                            <div class="small text-muted mb-1">
+                                <i class="fas fa-thermometer-three-quarters text-danger me-1"></i>Cảnh báo sốt
+                            </div>
+                            <div class="fw-bold text-danger fs-6" id="previewFeverThreshold">Lớn hơn 37.5°C</div>
+                            <div class="small text-muted mt-1">Bôi đỏ tại mục Sức khoẻ</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const basicTuitionInput = document.getElementById("basicTuition");
+        const mealFeeInput = document.getElementById("mealFee");
+        const maxStudentsInput = document.getElementById("maxStudents");
+        const feverThresholdInput = document.getElementById("feverThreshold");
+        const btnSave = document.getElementById("btnSaveRules");
+
+        function formatVND(amount) {
+            const safeAmount = Math.max(0, Number(amount) || 0);
+            return safeAmount.toLocaleString("vi-VN") + " đ";
+        }
+
+        function setValidationState(inputEl, isValid) {
+            if (isValid) {
+                inputEl.classList.remove("is-invalid");
+            } else {
+                inputEl.classList.add("is-invalid");
+            }
+            return isValid;
+        }
+
+        function updatePreviewAndValidate() {
+            const tuitionRaw = basicTuitionInput.value.trim();
+            const mealRaw = mealFeeInput.value.trim();
+            const maxStudentsRaw = maxStudentsInput.value.trim();
+            const feverRaw = feverThresholdInput.value.trim();
+
+            const tuition = Number(tuitionRaw);
+            const meal = Number(mealRaw);
+            const maxStudents = Number(maxStudentsRaw);
+            const fever = Number(feverRaw);
+
+            const isTuitionValid = setValidationState(basicTuitionInput, tuitionRaw !== "" && !isNaN(tuition) && tuition >= 0);
+            const isMealValid = setValidationState(mealFeeInput, mealRaw !== "" && !isNaN(meal) && meal >= 0);
+            const isMaxStudentsValid = setValidationState(maxStudentsInput, maxStudentsRaw !== "" && Number.isInteger(maxStudents) && maxStudents >= 5 && maxStudents <= 50);
+            const isFeverValid = setValidationState(feverThresholdInput, feverRaw !== "" && !isNaN(fever) && fever >= 36.5 && fever <= 40.0);
+
+            btnSave.disabled = !(isTuitionValid && isMealValid && isMaxStudentsValid && isFeverValid);
+
+            const validTuition = isTuitionValid ? tuition : 0;
+            const validMeal = isMealValid ? meal : 0;
+            const mealTotal22Days = validMeal * 22;
+
+            document.getElementById("basicTuitionFormatted").textContent = formatVND(validTuition);
+            document.getElementById("mealFeeFormatted").textContent = formatVND(validMeal);
+
+            document.getElementById("previewBaseFee").textContent = formatVND(validTuition);
+            document.getElementById("previewMealUnit").textContent = formatVND(validMeal);
+            document.getElementById("previewMealTotal").textContent = formatVND(mealTotal22Days);
+            document.getElementById("previewTotalFee").textContent = formatVND(validTuition + mealTotal22Days);
+
+            if (isMaxStudentsValid) {
+                document.getElementById("previewMaxStudents").textContent = `Tối đa ${maxStudents} trẻ/lớp`;
+            }
+            if (isFeverValid) {
+                document.getElementById("previewFeverThreshold").textContent = `Lớn hơn ${fever}°C`;
+            }
+        }
+
+        [basicTuitionInput, mealFeeInput, maxStudentsInput, feverThresholdInput].forEach(input => {
+            input.addEventListener("input", updatePreviewAndValidate);
+        });
+
+        // Chạy ngay khi vừa tải trang để định dạng các con số ban đầu từ database
+        updatePreviewAndValidate();
+    });
+</script>
 {% endblock %}

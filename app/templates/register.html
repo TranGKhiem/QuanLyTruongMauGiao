@@ -1,0 +1,199 @@
+{% extends 'layout/base.html' %}
+
+{% block title %}Cấp tài khoản & Lớp học{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="fw-bold mb-0">Quản lý Tài khoản & Lớp học</h4>
+    <button type="button" class="btn btn-outline-primary btn-sm"
+            data-bs-toggle="modal" data-bs-target="#addClassroomModal">
+        + Thêm lớp mới
+    </button>
+</div>
+
+<!-- Form cấp tài khoản -->
+<div class="card shadow-sm border-0 p-4 mb-4">
+    <h5 class="fw-bold mb-3">Cấp tài khoản mới</h5>
+
+    {% if err_msg %}
+    <div class="alert alert-danger">{{ err_msg }}</div>
+    {% endif %}
+
+    {% if success_msg %}
+    <div class="alert alert-success">{{ success_msg }}</div>
+    {% endif %}
+
+    <form action="/register" method="POST">
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <label for="name" class="form-label">Họ và tên</label>
+                <input type="text" class="form-control" id="name" name="name"
+                       placeholder="Ví dụ: Cô Nguyễn Thị Lan"
+                       value="{{ request.form.get('name', '') if request.method == 'POST' and err_msg else '' }}" required>
+            </div>
+            <div class="col-md-6">
+                <label for="username" class="form-label">Tên đăng nhập</label>
+                <input type="text" class="form-control" id="username" name="username"
+                       placeholder="Ví dụ: gv_mam2"
+                       value="{{ request.form.get('username', '') if request.method == 'POST' and err_msg else '' }}" required>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <label for="password" class="form-label">Mật khẩu</label>
+                <input type="password" class="form-control" id="password" name="password"
+                       placeholder="Nhập mật khẩu" required>
+            </div>
+            <div class="col-md-6">
+                <label for="confirmPassword" class="form-label">Xác nhận mật khẩu</label>
+                <input type="password" class="form-control" id="confirmPassword" name="confirm_password"
+                       placeholder="Nhập lại mật khẩu" required>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <label for="roleSelect" class="form-label">Vai trò</label>
+                {% set selected_role = request.form.get('role', 'USER') if request.method == 'POST' and err_msg else 'USER' %}
+                <select class="form-select" id="roleSelect" name="role">
+                    <option value="USER" {% if selected_role == 'USER' %}selected{% endif %}>Giáo viên (USER)</option>
+                    <option value="ADMIN" {% if selected_role == 'ADMIN' %}selected{% endif %}>Quản trị viên (ADMIN)</option>
+                </select>
+            </div>
+
+            <div class="col-md-6" id="classroomGroup">
+                <label for="classroomSelect" class="form-label">Lớp phụ trách</label>
+                <select class="form-select" id="classroomSelect" name="classroom_id" required>
+                    <option value="">-- Chọn lớp còn trống --</option>
+                    {% for c in classrooms %}
+                    <option value="{{ c.id }}">{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+                {% if not classrooms %}
+                <div class="form-text text-danger">Hết lớp trống, bấm "+ Thêm lớp mới" ở góc trên để tạo thêm.</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="text-end">
+            <button type="submit" class="btn btn-primary">Tạo tài khoản</button>
+        </div>
+    </form>
+</div>
+
+<!-- Bảng danh sách lớp & tài khoản -->
+<div class="row g-4">
+    <div class="col-md-5">
+        <div class="card shadow-sm border-0 p-3">
+            <h5 class="fw-bold mb-3">Danh sách lớp học</h5>
+            <table class="table table-bordered text-center align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th>Tên lớp</th>
+                    <th>Giáo viên</th>
+                    <th>Sĩ số</th>
+                    <th>Trạng thái</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for c in all_classrooms %}
+                <tr>
+                    <td>{{ c.name }}</td>
+                    <td>{{ c.teachers[0].name if c.teachers else 'Chưa có' }}</td>
+                    <td>{{ c.students|length }}</td>
+                    <td>
+                        {% if not c.teachers and not c.students %}
+                        <form action="/delete-classroom/{{ c.id }}" method="POST"
+                              onsubmit="return confirm('Xác nhận xóa lớp {{ c.name }}?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
+                        </form>
+                        {% else %}
+                        <span class="text-muted small">Đã dùng</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="col-md-7">
+        <div class="card shadow-sm border-0 p-3">
+            <h5 class="fw-bold mb-3">Danh sách tài khoản</h5>
+            <table class="table table-bordered text-center align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th>Họ tên</th>
+                    <th>Tài khoản</th>
+                    <th>Vai trò</th>
+                    <th>Lớp</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for u in users %}
+                <tr>
+                    <td class="text-start">{{ u.name }}</td>
+                    <td>{{ u.username }}</td>
+                    <td>
+                        {% if u.role.name == 'ADMIN' %}
+                        <span class="badge bg-danger">Admin</span>
+                        {% else %}
+                        <span class="badge bg-primary">Giáo viên</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ u.classroom.name if u.classroom else 'Toàn trường' }}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal thêm lớp mới -->
+<div class="modal fade" id="addClassroomModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form action="/add-classroom" method="POST">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Thêm lớp học mới</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <label for="classroomName" class="form-label">Tên lớp học</label>
+                    <input type="text" class="form-control" id="classroomName" name="classroom_name"
+                           maxlength="20" placeholder="Ví dụ: Mầm 2, Chồi 2, Lá 1..." required>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-primary">Lưu lớp mới</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const roleSelect = document.getElementById("roleSelect");
+    const classroomGroup = document.getElementById("classroomGroup");
+    const classroomSelect = document.getElementById("classroomSelect");
+
+    function toggleClassroomField() {
+        if (roleSelect.value === "ADMIN") {
+            classroomGroup.classList.add("d-none");
+            classroomSelect.required = false;
+            classroomSelect.value = "";
+        } else {
+            classroomGroup.classList.remove("d-none");
+            classroomSelect.required = true;
+        }
+    }
+
+    roleSelect.addEventListener("change", toggleClassroomField);
+    toggleClassroomField();
+});
+</script>
+{% endblock %}
