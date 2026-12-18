@@ -13,12 +13,15 @@ login.login_view = 'login_my_user'
 @app.route("/")
 @login_required
 def index():
-    students_list = dao.get_all_students(current_user)
+    kw = request.args.get('kw', '').strip()
+    students_list = dao.get_all_students(current_user, kw=kw)
     max_students = dao.get_max_students()
+    current_count = dao.count_students_by_user(current_user.id) if current_user.role == UserRole.USER else len(students_list)
     return render_template("index.html",
+                           kw=kw,
                            students=students_list,
                            max_students=max_students,
-                           current_count=len(students_list))
+                           current_count=current_count)
 
 
 @app.route("/add-student", methods=['POST'])

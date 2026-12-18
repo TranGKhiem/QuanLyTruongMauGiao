@@ -106,10 +106,13 @@ def update_rules(tuition_fee, meal_fee, max_students, fever_threshold):
     return rule
 
 # Ds học sinh
-def get_all_students(current_user):
-    if current_user.role == UserRole.ADMIN:
-        return Student.query.all()
-    return Student.query.filter(Student.user_id == current_user.id).all()
+def get_all_students(current_user, kw=None):
+    query = Student.query
+    if current_user.role != UserRole.ADMIN:
+        query = query.filter(Student.user_id == current_user.id)
+    if kw:
+        query = query.filter(Student.name.contains(kw.strip()))
+    return query.all()
 
 def get_max_students():
     return get_rules().max_students
