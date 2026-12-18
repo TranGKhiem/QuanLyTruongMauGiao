@@ -106,7 +106,7 @@ def update_rules(tuition_fee, meal_fee, max_students, fever_threshold):
     return rule
 
 # Ds học sinh
-def get_all_students(current_user, kw=None):
+def get_all_students(current_user, kw=Nonee):
     query = Student.query
     if current_user.role != UserRole.ADMIN:
         query = query.filter(Student.user_id == current_user.id)
@@ -136,6 +136,13 @@ def add_student(name, dob, gender, parent_name, phone, user_id, classroom_id=Non
 
 def delete_student(student_id):
     student = Student.query.get(student_id)
+    if not student:
+        return
+
+    Health.query.filter_by(student_id=student_id).delete()
+    MealRegis.query.filter_by(student_id=student_id).delete()
+    FeePayment.query.filter_by(student_id=student_id).delete()
+
     db.session.delete(student)
     db.session.commit()
 

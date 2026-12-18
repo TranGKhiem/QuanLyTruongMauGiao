@@ -133,7 +133,7 @@
 
             {% else %}
             <tr>
-                <td colspan="8" class="text-center text-muted">Không có dữ liệu trong tháng này.</td>
+                <td colspan="9" class="text-center text-muted">Không có dữ liệu trong tháng này.</td>
             </tr>
             {% endfor %}
             </tbody>
@@ -155,7 +155,7 @@
                 <div class="text-center mb-4">
                     <h4 class="fw-bold">TRƯỜNG MẦM NON</h4>
                     <h3 class="fw-bold mt-3">PHIẾU THU HỌC PHÍ</h3>
-                    <p class="mb-0">Tháng: {{ selected_month_year.split('-')[1] }}</p>
+                    <p class="mb-0">Tháng: {{ selected_month_year.split('-')[1] }}/{{ selected_month_year.split('-')[0] }}</p>
                 </div>
 
                 <div class="mb-3 row">
